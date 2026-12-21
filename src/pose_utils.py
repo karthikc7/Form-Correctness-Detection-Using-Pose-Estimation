@@ -88,6 +88,11 @@ def slice_arm_pose(keypoints_xy: np.ndarray, side: str) -> Optional[ArmPose]:
     except Exception:
         return None
 
+    # YOLO may mask low-confidence joints with a (0, 0) sentinel.
+    for point in (shoulder, elbow, wrist, hip):
+        if len(point) != 2 or point == (0.0, 0.0) or not np.isfinite(point).all():
+            return None
+
     return ArmPose(shoulder=shoulder, elbow=elbow, wrist=wrist, hip=hip)
 
 

@@ -1,102 +1,55 @@
-# **Bicep Curl Form Analysis – Smartan.AI Internship Task**
+# Bicep curl form analysis
 
-This repository contains a complete computer-vision pipeline for analysing **bicep curl exercise form** using **YOLOv8 Pose**.
-The system extracts human keypoints, evaluates biomechanics through rule-based logic, counts repetitions for **both arms**, renders real-time feedback, and exports per-frame metrics.
+Measure left and right elbow angles from an MP4, count repetitions independently, and inspect the result frame by frame. This Python project began as a Smartan.AI internship task.
 
----
+**[Watch or download the annotated demo](data/output/annotated_bicep_curl.mp4)** · [Inspect example metrics](data/output/bicep_curl_metrics.csv) · [Contribute](CONTRIBUTING.md)
 
-## **Features**
+## Run the sample
 
-* Full-body pose estimation (YOLOv8 Pose)
-* Independent **left & right arm** evaluation
-* Elbow-angle calculation using joint geometry
-* **4 posture rules** per arm: ROM depth, torso stability, elbow-torso alignment, wrist alignment
-* Rep counting for each arm
-* Real-time on-screen feedback (angles, reps, coaching messages)
-* Annotated output video
-* CSV export of all metrics (frame-wise)
-* Automatic primary-person tracking in multi-person frames
-
----
-
-## **Project Structure**
-
-```
-smartan_pose_task/
-├─ src/
-│  ├─ main_bicep_curl.py
-│  ├─ pose_utils.py
-│  ├─ rules_bicep_curl.py
-├─ data/
-│  ├─ videos/
-│  └─ output/
-├─ requirements.txt
-└─ README.md
-```
-
----
-
-## **Installation**
+Use Python 3.11 from the repository root. Create an isolated environment first.
 
 ```sh
+git clone https://github.com/karthikc7/Form-Correctness-Detection-Using-Pose-Estimation.git
+cd Form-Correctness-Detection-Using-Pose-Estimation
 python -m venv .venv
-.\.venv\Scripts\activate
-pip install -r requirements.txt
 ```
 
----
-
-## **Usage**
-
-Place your input video inside:
-
-```
-data/videos/
-```
-
-Run the pipeline:
+Activate with `.venv\Scripts\Activate.ps1` in Windows PowerShell or `source .venv/bin/activate` on macOS and Linux.
 
 ```sh
+python -m pip install -r requirements.txt
 python src/main_bicep_curl.py
 ```
 
-Outputs are saved to:
+The default run reads `data/videos/sample_bicep_curl_04.mp4` and uses the bundled `yolov8n-pose.pt`. It replaces the example MP4 and CSV under `data/output/`. Close the CSV in Excel first. If it is locked, the program tries a file ending in `_run2.csv`.
 
+### Analyse your own recording
+
+Save a video as `curl.mp4` in the repository root. Run this from that directory to keep the examples intact.
+
+```sh
+python -c "import sys; sys.path.insert(0, 'src'); from main_bicep_curl import analyse_bicep_curl_video as run; run('curl.mp4', 'runs/curl.mp4', 'runs/curl.csv')"
 ```
-data/output/annotated_bicep_curl.mp4
-data/output/bicep_curl_metrics.csv
-```
 
----
+## Read the results
 
-## **How It Works**
+Each row represents one frame. Use `time_sec` to locate the same moment in the annotated video.
 
-1. YOLOv8 Pose detects the person and extracts 17 keypoints.
-2. Shoulder–elbow–wrist coordinates are used to compute elbow angles.
-3. Four posture rules evaluate the quality of each curl.
-4. Independent rep counters track left and right repetitions.
-5. The system highlights both arms and overlays angles + feedback.
-6. CSV logs include rep counts, angles, rule flags, and messages for every frame.
+| CSV fields | Interpretation |
+| --- | --- |
+| `left_elbow_angle`, `right_elbow_angle` | Mean elbow angle in degrees over up to nine valid observations. Empty when unavailable. |
+| `left_rep_count`, `right_rep_count` | Running totals. After at least 35° of observed motion, flexion below 60° followed by extension above 150° adds one rep. |
+| `active_side` | Side with the smaller available angle. Defaults to right when both are missing. |
+| Per-side flags and messages | Range of motion, shoulder stability, elbow position and a wrist-position heuristic. A counted rep can still trigger feedback. |
 
----
+[The video driver](src/main_bicep_curl.py) selects the largest initial detection and reuses its index. Use a single person with shoulders, elbows, wrists and hips visible. Detection order can change between frames. The [evaluator](src/pose_utils.py) uses 2D geometry, so camera angle and occlusion affect results. These heuristics have no clinical validation.
 
-## **Posture Rules Implemented**
+## Development
 
-* **Range of Motion (ROM):** full extension → full flexion
-* **Torso Stability:** detects torso sway / upper-body movement
-* **Elbow Near Torso:** prevents elbow drifting forward
-* **Wrist Alignment:** prevents wrist collapsing or bending
+Run `python -m unittest discover -s tests -v`. The tests exercise geometry, rep counting and video/CSV export using synthetic input. The export test substitutes an empty detector and requires no model download.
 
----
+See [changes](CHANGELOG.md) and the [contribution guide](CONTRIBUTING.md).
 
-## **Deliverables Included**
+## License
 
-* Python source code
-* Full-body annotated output video
-* Frame-wise analytics CSV
-* Rule-based evaluation logic
-* Independent rep-counting per arm
-
-
-
-
+Project code is licensed under [GNU AGPL-3.0-only](LICENSE). The bundled YOLOv8 pose model comes from [Ultralytics](https://www.ultralytics.com/license). Third-party components retain their own terms. The code license does not grant separate rights to the recordings or depicted people.

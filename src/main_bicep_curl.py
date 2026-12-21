@@ -17,7 +17,7 @@ from typing import Optional
 import cv2
 import numpy as np
 import pandas as pd
-from ultralytics import YOLO
+
 
 from pose_utils import (
     BicepCurlEvaluator,
@@ -62,6 +62,8 @@ def analyse_bicep_curl_video(
 
     print(f"[INFO] Analysing video: {input_path}")
 
+    from ultralytics import YOLO
+
     model = YOLO(model_path)
 
     cap = cv2.VideoCapture(input_path)
@@ -75,13 +77,17 @@ def analyse_bicep_curl_video(
     frame_w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     frame_h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
 
-    os.makedirs(os.path.dirname(output_video_path), exist_ok=True)
+    os.makedirs(os.path.dirname(output_video_path) or ".", exist_ok=True)
     video_writer = cv2.VideoWriter(
         output_video_path,
         cv2.VideoWriter_fourcc(*"mp4v"),
         fps,
         (frame_w, frame_h),
     )
+
+    if not video_writer.isOpened():
+        cap.release()
+        raise RuntimeError(f"Could not create video: {output_video_path}")
 
     evaluator_left = BicepCurlEvaluator()
     evaluator_right = BicepCurlEvaluator()
@@ -208,8 +214,10 @@ def analyse_bicep_curl_video(
     cap.release()
     video_writer.release()
 
+    if not records:
+        raise RuntimeError(f"No readable frames in {input_path}")
     df = pd.DataFrame(records)
-    os.makedirs(os.path.dirname(output_csv_path), exist_ok=True)
+    os.makedirs(os.path.dirname(output_csv_path) or ".", exist_ok=True)
 
     csv_path_used = output_csv_path
     try:
